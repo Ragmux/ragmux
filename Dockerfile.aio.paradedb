@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # ---- runtime stage ---------------------------------------------------------
 # pg17: Debian with PostgreSQL 17, pg_search and vector; resolve a new digest
 # with `docker buildx imagetools inspect paradedb/paradedb:pg17`.
-FROM paradedb/paradedb:pg17@sha256:8e5483653e2af1b904428dd025e4ac9564c01a4e10d3af196e73537f8cb94c3f
+FROM paradedb/paradedb:pg17@sha256:5f8c56b9acb8eb47eb41619fec4f540ddb3f0613769a44a8838ab1be556c6753
 
 # shared_preload_libraries comes from the base image's postgresql.conf.sample,
 # which initdb copies into a fresh cluster. ParadeDB preloads pg_search,
