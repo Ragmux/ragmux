@@ -6,6 +6,13 @@ All notable changes to Ragmux are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **Go 1.27.5 and `golang.org/x/net` v0.64.0.** The minimum Go version moves from 1.27.4 to
+  1.27.5 and `x/net` from v0.63.0 to v0.64.0, picking up fixes for reachable vulnerabilities in
+  `net/http`, HTTP/2, `mime/multipart` and `encoding/json` (GO-2026-7037, GO-2026-7038,
+  GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052, reported by `govulncheck`).
+
 ## [0.8.0] - 2026-11-16
 
 ### Added
