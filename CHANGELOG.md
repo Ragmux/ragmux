@@ -6,6 +6,13 @@ All notable changes to Ragmux are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **pgvector 1.0.0 in the all-in-one image.** The base image moves from pgvector 0.8 on Debian 12
+  to pgvector 1.0.0 on Debian 13; PostgreSQL stays at 17. Existing `/data` volumes start without
+  a migration or a reindex. The extension recorded in an existing database keeps its old version
+  number until a superuser runs `ALTER EXTENSION vector UPDATE` in it.
+
 ### Security
 
 - **Go 1.27.5 and `golang.org/x/net` v0.64.0.** The minimum Go version moves from 1.27.4 to
