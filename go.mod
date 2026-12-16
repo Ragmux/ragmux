@@ -1,6 +1,6 @@
 module github.com/ragmux/ragmux
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/go-chi/chi/v5 v5.5.0
@@ -9,8 +9,8 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/pgvector/pgvector-go v0.4.1
 	github.com/pgvector/pgvector-go/pgx v0.4.1
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.63.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 )
 
 require (
