@@ -27,9 +27,27 @@ CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
 -- the pgvector backend. 02-extensions.sql carries the identical block so an
 -- existing database can be upgraded without re-running this whole file.
 DO $$
+DECLARE
+    installed text;
+    shipped text;
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_search') THEN
         CREATE EXTENSION IF NOT EXISTS pg_search;
+        -- CREATE ... IF NOT EXISTS leaves an installed extension at its old
+        -- version, so a newer image would run new code on an old catalogue.
+        -- Not fatal: the gateway checks the query API at start and falls back
+        -- to the pgvector backend when it cannot use what it finds.
+        SELECT e.extversion, a.default_version INTO installed, shipped
+          FROM pg_extension e JOIN pg_available_extensions a ON a.name = e.extname
+         WHERE e.extname = 'pg_search';
+        IF installed IS DISTINCT FROM shipped THEN
+            BEGIN
+                ALTER EXTENSION pg_search UPDATE;
+                RAISE NOTICE 'pg_search updated from % to %', installed, shipped;
+            EXCEPTION WHEN OTHERS THEN
+                RAISE WARNING 'pg_search stays at %, the update to % failed: %', installed, shipped, SQLERRM;
+            END;
+        END IF;
     END IF;
 END
 $$;

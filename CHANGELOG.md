@@ -12,6 +12,11 @@ All notable changes to Ragmux are documented here. The format follows
   to pgvector 1.0.0 on Debian 13; PostgreSQL stays at 17. Existing `/data` volumes start without
   a migration or a reindex. The extension recorded in an existing database keeps its old version
   number until a superuser runs `ALTER EXTENSION vector UPDATE` in it.
+- **`pg_search` 0.28.1 in the ParadeDB variants.** The `-paradedb` image now updates the installed
+  `pg_search` extension on start, so a newer image no longer runs on the old extension catalogue.
+  A failed update is logged and does not stop the container. On the split layout, run
+  `docker/postgres-init/02-extensions.sql` again after changing the image. Existing BM25 indexes
+  keep working without a reindex.
 
 ### Security
 
