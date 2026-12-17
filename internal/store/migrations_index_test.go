@@ -111,8 +111,22 @@ func TestNoTxMigrationWaitsForTheBuildLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = holder.Close(ctx) }()
-	if _, err := holder.Exec(ctx, "SELECT pg_advisory_lock($1)", store.LockNoTxMigrations); err != nil {
-		t.Fatal(err)
+	// Polled, not waited for: the key is shared by every test package on this
+	// database, and a statement blocked on it holds a snapshot that another
+	// package's CREATE INDEX CONCURRENTLY (which holds the lock) waits for --
+	// a deadlock. applyOutsideTx polls for the same reason.
+	for deadline := time.Now().Add(30 * time.Second); ; {
+		var locked bool
+		if err := holder.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", store.LockNoTxMigrations).Scan(&locked); err != nil {
+			t.Fatal(err)
+		}
+		if locked {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("could not take the build lock within 30s")
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 
 	done := make(chan error, 1)
