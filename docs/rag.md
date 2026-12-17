@@ -424,7 +424,9 @@ To get `pg_search`, run one of the ParadeDB variants: `docker-compose.paradedb.y
 split layout) or the `:<version>-paradedb` all-in-one image. Both carry `pg_search` and
 `vector`, so moving from the default images is a plain image swap — the all-in-one
 re-runs its idempotent init SQL on every start, and for the split layout run
-`docker/postgres-init/02-extensions.sql` once against the existing database. The
+`docker/postgres-init/02-extensions.sql` once against the existing database. A newer
+image can also carry a newer `pg_search`: the all-in-one updates the installed extension on
+start, and on the split layout running the same file again does it. The
 extension is detected once, at startup: installing it while the gateway runs takes effect
 on the next restart.
 

@@ -622,6 +622,15 @@ func (s *Store) runSearch(ctx context.Context, backend SearchBackend, r *RAGStor
 				"store that shares its embedding table with a larger one, can return fewer results than requested",
 			"rag_store", r.ID, "pgvector_version", s.caps.PgvectorVersion)
 	}
+	if opts.Mode == SearchHybrid && backend.Name() == BackendPgSearch {
+		// From 0.28.1 on, pg_search answers every use of the paradedb.*
+		// functions with deprecation warnings, which the server also logs: a
+		// dozen lines per search. Read through pg_settings so a version
+		// without the setting is left alone instead of failing the search.
+		if _, err := tx.Exec(ctx, "SELECT set_config(name, 'off', true) FROM pg_settings WHERE name = 'paradedb.planner_warnings'"); err != nil {
+			return nil, err
+		}
+	}
 	sql, args := searchStatement(backend, r, query, queryVec, opts, s.useHalfvecOrder(r.Dimensions))
 	var rows pgx.Rows
 	// Query and rows.Err are the two places the server can reject the

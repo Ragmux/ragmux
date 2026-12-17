@@ -68,7 +68,7 @@ services:
     # nothing but this line changes against docker-compose.split.yml. Pinned
     # by digest like the base image in Dockerfile.aio; resolve a new one with
     # `docker buildx imagetools inspect paradedb/paradedb:latest-pg17`.
-    image: paradedb/paradedb:latest-pg17@sha256:78d65750f0f88a56548526201bcab9910f83b90fe929cdbf979890f3f80b0f95
+    image: paradedb/paradedb:latest-pg17@sha256:ab7e81d7fdde0797408633d23f5076d832a965f6dd22c336777353aebb8ba8fe
     container_name: ragmux-postgres
     restart: unless-stopped
     environment:
