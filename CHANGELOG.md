@@ -6,6 +6,8 @@ All notable changes to Ragmux are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-19
+
 ### Changed
 
 - **pgvector 1.0.0 in the all-in-one image.** The base image moves from pgvector 0.8 on Debian 12
@@ -20,8 +22,8 @@ All notable changes to Ragmux are documented here. The format follows
 
 ### Security
 
-- **Go 1.27.5 and `golang.org/x/net` v0.64.0.** The minimum Go version moves from 1.27.4 to
-  1.27.5 and `x/net` from v0.63.0 to v0.64.0, picking up fixes for reachable vulnerabilities in
+- **Go 1.27.5 and `golang.org/x/net` v0.65.0.** The minimum Go version moves from 1.27.4 to
+  1.27.5 and `x/net` from v0.62.0 to v0.65.0, picking up fixes for reachable vulnerabilities in
   `net/http`, HTTP/2, `mime/multipart` and `encoding/json` (GO-2026-7037, GO-2026-7038,
   GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052, reported by `govulncheck`).
 
@@ -1288,7 +1290,8 @@ projects with `sk-proj-` keys, metrics and an embedded dashboard.
 No git tag was created for this release, so there is no release page for it. The first
 tagged release is [0.2.0](https://github.com/ragmux/ragmux/releases/tag/v0.2.0).
 
-[Unreleased]: https://github.com/ragmux/ragmux/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/ragmux/ragmux/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/ragmux/ragmux/releases/tag/v0.8.1
 [0.8.0]: https://github.com/ragmux/ragmux/releases/tag/v0.8.0
 [0.7.0]: https://github.com/ragmux/ragmux/releases/tag/v0.7.0
 [0.6.1]: https://github.com/ragmux/ragmux/releases/tag/v0.6.1
