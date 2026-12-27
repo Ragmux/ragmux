@@ -449,9 +449,10 @@ func (ing *Ingester) process(ctx context.Context, doc *store.Document) (int, err
 		return 0, errLeaseLost
 	}
 	if err != nil {
-		// The pipeline's errors are ours: a parse failure, the chunk cap, or
-		// a provider error that transportError has already redacted.
-		span.RecordError(err)
+		// Never err itself: an embedding upstream can quote the passage it
+		// refused, and transportError strips credentials, not content. The
+		// full message goes to the document row and the log.
+		span.RecordError(ingestSpanError(err))
 		return 0, err
 	}
 	span.SetAttributes(tracing.Int("ragmux.document.chunks", chunks))
@@ -460,6 +461,37 @@ func (ing *Ingester) process(ctx context.Context, doc *store.Document) (int, err
 		ing.log.Warn("clear ingestion claim", "doc", doc.ID, "err", err)
 	}
 	return chunks, nil
+}
+
+// stageError names the pipeline stage an error came from, for the span. Its
+// message is the wrapped error's own, so what the document row and the log
+// show does not change.
+type stageError struct {
+	reason error // one of the errSpan constants
+	err    error
+}
+
+func (e *stageError) Error() string { return e.err.Error() }
+func (e *stageError) Unwrap() error { return e.err }
+
+// ingestSpanError reduces a pipeline error to one of the errSpan constants. An
+// error no stage claimed becomes ingest_failed, so a new error path cannot
+// export its message by being forgotten here.
+func ingestSpanError(err error) error {
+	var stage *stageError
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return errSpanTimeout
+	case errors.Is(err, context.Canceled):
+		return errSpanCancelled
+	case errors.Is(err, ErrUnsupportedFileType):
+		return errSpanUnsupportedType
+	case errors.Is(err, ErrTooMuchText):
+		return errSpanTooMuchText
+	case errors.As(err, &stage):
+		return stage.reason
+	}
+	return errSpanIngest
 }
 
 // pipeline parses, chunks, embeds and stores one claimed document.
@@ -491,7 +523,7 @@ func (ing *Ingester) pipeline(ctx context.Context, doc *store.Document) (int, er
 	}
 	parsed, err := Extract(ctx, doc.Filename, data)
 	if err != nil {
-		return 0, err
+		return 0, &stageError{errSpanParse, err}
 	}
 	var pages *int
 	if parsed.PageCount > 0 {
@@ -500,13 +532,13 @@ func (ing *Ingester) pipeline(ctx context.Context, doc *store.Document) (int, er
 	ing.progress(ctx, docID, progressParsed, pages)
 	pieces := SplitBlocks(parsed.Blocks, rs.ChunkSize, rs.ChunkOverlap)
 	if len(pieces) == 0 {
-		return 0, fmt.Errorf("document produced no text chunks")
+		return 0, &stageError{errSpanChunk, errors.New("document produced no text chunks")}
 	}
 	// The cap bounds the memory held by the chunk slice and the single
 	// ReplaceDocumentChunks write below, and the embedding calls it takes.
 	maxChunks := ing.maxChunks
 	if len(pieces) > maxChunks {
-		return 0, fmt.Errorf("document splits into %d chunks, more than the limit of %d (MAX_CHUNKS_PER_DOCUMENT); raise the store's chunk_size or the limit", len(pieces), maxChunks)
+		return 0, &stageError{errSpanChunk, fmt.Errorf("document splits into %d chunks, more than the limit of %d (MAX_CHUNKS_PER_DOCUMENT); raise the store's chunk_size or the limit", len(pieces), maxChunks)}
 	}
 	title := parsed.Title
 	if title == "" {
@@ -535,7 +567,7 @@ func (ing *Ingester) pipeline(ctx context.Context, doc *store.Document) (int, er
 		inputs := inputs[i:end]
 		vecs, usage, err := embedder.Embed(ctx, inputs)
 		if err != nil {
-			return 0, fmt.Errorf("embed batch %d: %w", i/ing.batchSize, err)
+			return 0, &stageError{errSpanEmbed, fmt.Errorf("embed batch %d: %w", i/ing.batchSize, err)}
 		}
 		tokens += ing.recordEmbedUsage(usage, inputs, rs.Language)
 		for j := range vecs {
@@ -548,7 +580,7 @@ func (ing *Ingester) pipeline(ctx context.Context, doc *store.Document) (int, er
 		}
 	}
 	if err := ing.store.ReplaceDocumentChunksFrom(ctx, doc, rs.EmbeddingConnectionID, chunks, ing.owner); err != nil {
-		return 0, fmt.Errorf("store chunks: %w", err)
+		return 0, &stageError{errSpanStore, fmt.Errorf("store chunks: %w", err)}
 	}
 	ing.log.Info("document ingested", "doc", docID, "file", doc.Filename, "chunks", len(chunks),
 		"dims", len(chunks[0].Embedding), "embed_tokens", tokens, "deduplicated", reused, "took", time.Since(start).Round(time.Millisecond))

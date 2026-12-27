@@ -600,12 +600,17 @@ every upstream, and an unbounded client-supplied value does not belong there.
 text, a filename, the system prompt, or a credential.** A span is exported to a
 third-party collector; it is metadata, not payload.
 
-Two consequences that are easy to get wrong and are handled in the code:
+Three consequences that are easy to get wrong and are handled in the code:
 
 - An upstream failure is recorded on a span by its **bounded error type**, not its
   message. A provider that quotes the offending request back inside a `400` would
   otherwise export prompt text to the collector. The full message still reaches the
   client and the request log, which stay inside your own boundary.
+- A failed `ingest.document` is recorded by a reason, not its error message:
+  `unsupported_file_type`, `text_too_large`, `parse_failed`, `chunk_failed`,
+  `embed_failed`, `store_failed`, `timeout`, `cancelled`, `ingestion lease lost` or
+  `ingest_failed`. The full message is on the document, in the dashboard and the API, and
+  in the log.
 - `rag.retrieve` says which store was searched, how, and how many passages came back. It
   never says what was searched for.
 

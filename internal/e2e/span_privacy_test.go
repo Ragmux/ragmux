@@ -2,8 +2,11 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -71,9 +74,8 @@ func TestRequestIDHeaderNeverReachesASpan(t *testing.T) {
 
 // TestIngestFailureSpanCarriesNoFilename is the failing-ingest half of the
 // tracing rule. TestSpansCarryNoSecrets covers a document that ingests
-// cleanly; the leak lives on the other path, where the pipeline's error
-// reaches span.RecordError on ingest.document and is exported verbatim as
-// exception.message.
+// cleanly; this covers the other path, where the pipeline fails and
+// ingest.document records why.
 //
 // The document is created in the store rather than uploaded, because the
 // upload handler rejects an unsupported extension before ingestion ever
@@ -145,6 +147,71 @@ func TestIngestFailureSpanCarriesNoFilename(t *testing.T) {
 		if strings.Contains(payload, secret) {
 			t.Errorf("a span carried %q; a filename must never reach a collector (PRD rule 10)", secret)
 		}
+	}
+}
+
+// TestIngestEmbedFailureSpanCarriesNoPassage: an embedding upstream that quotes
+// the input it refused must not put the passage on ingest.document. The document
+// row keeps the full message; the span gets the reason only.
+func TestIngestEmbedFailureSpanCarriesNoPassage(t *testing.T) {
+	const passage = "PASSAGE-hunter2-do-not-export"
+
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{
+			"message": "cannot embed input: " + string(body), "type": "invalid_request_error"}})
+	}))
+	defer up.Close()
+	col := newCollector(t)
+	tracer := tracing.New(tracing.Config{Endpoint: col.URL, ServiceName: "ragmux-test",
+		SampleRatio: 1, Timeout: 5 * time.Second})
+	e := newEnvOpts(t, testdb.Config(t), envOpts{bootstrap: true, tracer: tracer})
+	ctx := context.Background()
+
+	conn, err := e.store.CreateConnection(ctx, &store.ModelConnection{Name: "mock",
+		ProviderType: "custom_openai", BaseURL: up.URL + "/v1", ModelName: "mock-model"})
+	if err != nil {
+		t.Fatalf("create connection: %v", err)
+	}
+	rs, err := e.store.CreateRAGStore(ctx, &store.RAGStore{Name: "fruit", EmbeddingConnectionID: conn.ID, ChunkSize: 200})
+	if err != nil {
+		t.Fatalf("create store: %v", err)
+	}
+	doc, err := e.store.CreateDocument(ctx,
+		&store.Document{RAGStoreID: rs.ID, Filename: "a.txt", SizeBytes: int64(len(passage))}, []byte(passage))
+	if err != nil {
+		t.Fatalf("create document: %v", err)
+	}
+
+	deadline := time.Now().Add(20 * time.Second)
+	var d map[string]any
+	for time.Now().Before(deadline) {
+		if d = e.call("GET", fmt.Sprintf("/admin/api/documents/%d", doc.ID), nil, ""); d["status"] == "failed" {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	// Not vacuous: the upstream did quote the passage, and the operator sees it.
+	if msg, _ := d["error"].(string); d["status"] != "failed" || !strings.Contains(msg, passage) {
+		t.Fatalf("document = %v, want failed with the upstream's message", d)
+	}
+
+	flush, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := tracer.Shutdown(flush); err != nil {
+		t.Fatalf("flush spans: %v", err)
+	}
+	payload := col.payload()
+	if names := col.spanNames(); names["ingest.document"] == 0 {
+		t.Fatalf("no ingest.document span was exported; got %v", names)
+	}
+	if !strings.Contains(payload, "embed_failed") {
+		t.Error("the span does not say why the ingestion failed, want embed_failed")
+	}
+	if strings.Contains(payload, passage) {
+		t.Error("a span carried passage text; it must never reach a collector (PRD rule 10)")
 	}
 }
 

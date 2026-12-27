@@ -6,6 +6,20 @@ All notable changes to Ragmux are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **A failed ingestion no longer exports the upstream's error message to the trace collector.** The
+  `ingest.document` span recorded the full error, and an embedding provider that quotes the text it
+  refused put document passages on the span. The span now carries a fixed reason such as
+  `embed_failed`. The full message is still on the document and in the log. Only installations with
+  tracing turned on were affected.
+
+### Documentation
+
+- `PRIVATE_UPSTREAM_ALLOWLIST` does match an IP address when the `base_url` uses that exact address;
+  the configuration reference said it did not.
+- The RAG reference lists `azure_openai` among the connection types that can embed.
+
 ## [0.8.1] - 2026-12-19
 
 ### Changed

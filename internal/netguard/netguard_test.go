@@ -85,6 +85,12 @@ func TestSafeDialContext(t *testing.T) {
 	if _, err := newClient(false, hosts).Get(srv.URL); err == nil {
 		t.Error("the allowlist must not cover the literal address")
 	}
+	// A literal is covered when it is listed itself.
+	resp, err = newClient(false, map[string]bool{"127.0.0.1": true}).Get(srv.URL)
+	if err != nil {
+		t.Fatalf("listed literal: %v", err)
+	}
+	_ = resp.Body.Close()
 }
 
 func TestCheckHost(t *testing.T) {

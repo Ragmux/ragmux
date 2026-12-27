@@ -136,7 +136,10 @@ Local model servers therefore need to be allowed explicitly:
 
 - `PRIVATE_UPSTREAM_ALLOWLIST=host.docker.internal,ollama` lists the hostnames that may
   resolve to private addresses (an Ollama on the Docker host, a `vllm` service in the same
-  Compose network, …). Hostnames only; IP literals such as `127.0.0.1` are not matched.
+  Compose network, …). An entry is compared with the host as the `base_url` spells it, so
+  a listed name does not cover the address behind it: a `base_url` that uses an IP address
+  needs that exact address in the list (`192.168.1.20`). CIDR ranges and wildcards are not
+  supported.
 - `ALLOW_PRIVATE_UPSTREAMS=true` disables the filter for every connection. Use it only
   when everyone who can edit model connections may also reach every host the gateway can.
 

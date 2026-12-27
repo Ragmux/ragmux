@@ -158,11 +158,10 @@ line 2</pre><svg><text>icon</text></svg><noscript>enable js</noscript>
 	}
 }
 
-// TestUnsupportedTypeIsASentinelWithoutTheFilename: this error reaches
-// span.RecordError on the ingest.document span, which is exported to a
-// third-party collector. The extension is part of a user-supplied filename,
-// so quoting it back would put a filename on a span -- what PRD rule 10
-// forbids. errors.Is must work for callers, and the message must name the
+// TestUnsupportedTypeIsASentinelWithoutTheFilename: the ingest.document span
+// recognises this error by identity (ingestSpanError), and its message is
+// logged. The extension is part of a user-supplied filename,
+// so it must not be quoted back. errors.Is must work for callers, and the message must name the
 // supported types rather than the rejected one.
 func TestUnsupportedTypeIsASentinelWithoutTheFilename(t *testing.T) {
 	const secret = "SECRETEXT-hunter2"
