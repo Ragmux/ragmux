@@ -6,6 +6,8 @@ All notable changes to Ragmux are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-27
+
 ### Security
 
 - **A failed ingestion no longer exports the upstream's error message to the trace collector.** The
@@ -1304,7 +1306,8 @@ projects with `sk-proj-` keys, metrics and an embedded dashboard.
 No git tag was created for this release, so there is no release page for it. The first
 tagged release is [0.2.0](https://github.com/ragmux/ragmux/releases/tag/v0.2.0).
 
-[Unreleased]: https://github.com/ragmux/ragmux/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/ragmux/ragmux/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/ragmux/ragmux/releases/tag/v0.8.2
 [0.8.1]: https://github.com/ragmux/ragmux/releases/tag/v0.8.1
 [0.8.0]: https://github.com/ragmux/ragmux/releases/tag/v0.8.0
 [0.7.0]: https://github.com/ragmux/ragmux/releases/tag/v0.7.0
