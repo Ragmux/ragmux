@@ -262,7 +262,7 @@ func (s *Span) SetAttributes(attrs ...Attr) {
 //
 // It is a backstop, not the rule. The rule is that callers pass errors from a
 // closed set — internal/rag uses errSpanEmbed and friends, internal/provider
-// passes messages transportError already reduced to fixed text — and the
+// passes the bounded reasons of spanFailed — and the
 // caller is where a filename or an upstream body is kept out. The cap is what
 // stands between a caller that forgets and a collector receiving a document,
 // a stack trace or a base64 payload as an attribute value. A message long
@@ -275,9 +275,9 @@ const maxErrorMessage = 256
 const truncated = "…[truncated]"
 
 // RecordError marks the span failed. Only the error's message is recorded,
-// capped at maxErrorMessage, and callers must pass errors that have already
-// been redacted: provider errors travel through transportError, which strips
-// credentials.
+// capped at maxErrorMessage, and callers must pass one of a closed set of
+// reasons. A provider error is not one: transportError strips credentials from
+// it, not the prompt or passage text an upstream may quote back.
 func (s *Span) RecordError(err error) {
 	if s.tr == nil || err == nil {
 		return

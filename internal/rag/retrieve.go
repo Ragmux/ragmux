@@ -25,6 +25,16 @@ var (
 	errSpanEmbed  = errors.New("embed_failed")
 	errSpanSearch = errors.New("search_failed")
 	errSpanRerank = errors.New("rerank_failed")
+
+	// The ingest.document reasons, chosen by ingestSpanError.
+	errSpanUnsupportedType = errors.New("unsupported_file_type")
+	errSpanTooMuchText     = errors.New("text_too_large")
+	errSpanParse           = errors.New("parse_failed")
+	errSpanChunk           = errors.New("chunk_failed")
+	errSpanStore           = errors.New("store_failed")
+	errSpanTimeout         = errors.New("timeout")
+	errSpanCancelled       = errors.New("cancelled")
+	errSpanIngest          = errors.New("ingest_failed")
 )
 
 // Retriever embeds a query, runs vector or hybrid search in a store and

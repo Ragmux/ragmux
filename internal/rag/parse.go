@@ -89,9 +89,9 @@ var ErrTooMuchText = fmt.Errorf("document text exceeds %d MiB after extraction",
 //
 // It is a sentinel, and deliberately does not quote the extension it
 // rejected. The extension comes from the uploaded filename, which is
-// user-supplied text; this error travels to span.RecordError on the
-// ingest.document span, and PRD rule 10 forbids a filename reaching a span
-// exported to a third-party collector. Naming the supported types instead is
+// user-supplied text and does not belong in an error that is logged. The
+// ingest.document span records only a reason for it (ingestSpanError), since
+// PRD rule 10 forbids a filename reaching a third-party collector. Naming the supported types instead is
 // both safe and more useful than echoing the rejected one back.
 var ErrUnsupportedFileType = fmt.Errorf("unsupported file type; supported types are %s",
 	strings.Join(SupportedExtensionList(), ", "))
