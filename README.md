@@ -1,14 +1,13 @@
 # Ragmux
 
-A self-hosted AI gateway that exposes one OpenAI-compatible API for several LLM providers and adds retrieval from uploaded documents.
+Ragmux is a self-hosted AI gateway: one OpenAI-compatible and Anthropic-compatible API in front of several LLM providers, with built-in retrieval (RAG) from your own documents. One Go binary and one PostgreSQL database with pgvector — no Redis, no separate vector database.
 
 [![Designed & Maintained with Tan](https://muhammetsafak.com/badges/designed-maintained-with-tan.svg)](https://muhammetsafak.com/tan/)
 
 Ragmux sits between your applications and LLM providers. Provider credentials stay on the
 server, and a request can be augmented with passages retrieved from documents you upload
 (RAG). All state lives in one PostgreSQL database with the
-[pgvector](https://github.com/pgvector/pgvector) extension: no Redis and no separate vector
-database. More at <https://ragmux.com>.
+[pgvector](https://github.com/pgvector/pgvector) extension. More at <https://ragmux.com>.
 
 ## Features
 

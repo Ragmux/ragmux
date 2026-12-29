@@ -1,14 +1,15 @@
 # Ragmux — self-hosted AI gateway
 
-Ragmux is a single-binary AI gateway written in Go. It sits between your applications and
-LLM providers, exposes one **OpenAI-compatible API**, and can augment every request with
-**retrieval (RAG)** from documents you upload. All state — users, model connections,
-projects, documents, chunks, vectors and metrics — lives in one **PostgreSQL** database
-with the `pgvector` extension. One container, no Redis, no separate vector database.
+Ragmux is a self-hosted AI gateway: one OpenAI-compatible and Anthropic-compatible API in front of several LLM providers, with built-in retrieval (RAG) from your own documents. One Go binary and one PostgreSQL database with pgvector — no Redis, no separate vector database.
+
+It sits between your applications and LLM providers. The Anthropic Messages API is served at
+`/v1/messages`, so the Anthropic SDKs and Claude Code work after changing the base URL. All
+state — users, model connections, projects, documents, chunks, vectors and metrics — lives
+in that one database.
 
 Providers: `openai`, `anthropic`, `gemini`, `deepseek`, `ollama` and `custom_openai`
-(vLLM, LM Studio, LiteLLM). JSON and SSE streaming, normalised to the OpenAI schema, with
-an embedded dashboard at `/admin/`.
+(vLLM, LM Studio, LiteLLM). JSON and SSE streaming, normalised to the OpenAI schema on the
+OpenAI-compatible endpoints, with an embedded dashboard at `/admin/`.
 
 - Website: https://ragmux.com
 - Source and issues: https://github.com/ragmux/ragmux
