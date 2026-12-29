@@ -6,6 +6,13 @@ All notable changes to Ragmux are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A reproducible benchmark.** `make bench` builds a throwaway Docker stack with a mock upstream and
+  writes one JSON file and one Markdown table: idle memory and image sizes, the latency the gateway
+  adds to non-streaming and streaming chat requests, and the latency of `POST /v1/retrieve` against a
+  seeded store. No provider is called. See [benchmarks/README.md](benchmarks/README.md).
+
 ## [0.8.2] - 2026-12-27
 
 ### Security

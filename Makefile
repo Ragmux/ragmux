@@ -12,7 +12,7 @@ export TEST_DATABASE_URL
 PARADEDB_TEST_DATABASE_URL ?= postgres://ragmux:ragmux@localhost:5434/ragmux_test?sslmode=disable
 
 .PHONY: build run test test-paradedb vet dev-db dev-db-down dev-db-paradedb dev-db-paradedb-down \
-	docker-build docker-build-app docker-build-paradedb docker-run backup restore clean
+	docker-build docker-build-app docker-build-paradedb docker-run backup restore bench clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(VERSION)" -o bin/ragmux ./cmd/ragmux
@@ -69,6 +69,12 @@ backup:
 restore:
 	@test -n "$(FILE)" || { echo "usage: make restore FILE=<dump> [YES=1]"; exit 2; }
 	scripts/restore.sh $(if $(YES),--yes) "$(FILE)"
+
+# Footprint, proxy overhead and retrieval latency against a throwaway Docker
+# stack with a mock upstream: benchmarks/README.md. `make bench BENCH_DURATION=10s`
+# shortens the run.
+bench:
+	VERSION="$(VERSION)" benchmarks/run.sh
 
 clean:
 	rm -rf bin

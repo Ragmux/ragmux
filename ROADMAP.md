@@ -105,7 +105,7 @@ and deprecations follow a published policy.
 - OpenAPI 3.1 for the gateway and admin APIs, checked in CI against the handlers.
 - A Helm chart for the gateway-only image, and declarative `apply` and `export` commands
   with a management CLI.
-- A public read-only demo and a reproducible benchmark script.
+- A public read-only demo.
 
 ## Not scheduled
 

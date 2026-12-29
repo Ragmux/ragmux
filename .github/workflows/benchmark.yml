@@ -1,0 +1,50 @@
+name: Benchmark
+
+# Manual: the figures are a published measurement, not a check on every change.
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: Measured time per scenario
+        type: string
+        default: 30s
+  # TEMPORARY: workflow_dispatch is only offered once this file is on the
+  # default branch. Remove this trigger before it gets there.
+  push:
+    branches: [plan/ai-gorunurluk]
+    paths: ["benchmarks/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The report names the version from the tags.
+          fetch-depth: 0
+      # The script and not `make bench`: the input reaches it as an environment
+      # variable, which it validates, and is never expanded into a command.
+      - name: Run the benchmark
+        env:
+          BENCH_DURATION: ${{ inputs.duration || '30s' }}
+        run: benchmarks/run.sh
+      - name: Show the report
+        run: cat benchmarks/out/results.md >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: benchmark-results
+          path: |
+            benchmarks/out/results.json
+            benchmarks/out/results.md
+          if-no-files-found: warn
