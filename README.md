@@ -93,8 +93,8 @@ created on first start (the password is 12 characters at least, 72 bytes at most
 empty database a shorter one stops the start with an error).
 
 - **`SECRET_KEY` encrypts the provider credentials.** Without it the gateway generates
-  `/data/ragmux/secret.key` inside the volume, which you then have to back up together
-  with the database. Keep the key with your backups.
+  `/data/ragmux/secret.key` inside the volume, which you then have to back up as well as
+  the database. Back the key up, and store it apart from the database dumps.
 - **The port is published on loopback only.** Put a TLS-terminating reverse proxy in front
   for network access; see [Deployment](#deployment). Change the mapping to `-p 8765:8765`
   only deliberately.
@@ -140,7 +140,8 @@ docker compose up -d
 ```
 
 That is the same all-in-one image and `/data` volume as the `docker run` above, with `.env`
-as the one place configuration lives. Keep the generated `SECRET_KEY` with your backups.
+as the one place configuration lives. Back the generated `SECRET_KEY` up, and store it apart
+from the database dumps.
 The other files layer on top:
 
 | File | What it runs |

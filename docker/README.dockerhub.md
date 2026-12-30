@@ -62,7 +62,8 @@ Two things worth knowing about that command:
 
 - **`SECRET_KEY` encrypts the provider credentials.** Nothing is required, but without it
   the gateway generates `/data/ragmux/secret.key` inside the volume, which you then have
-  to back up together with the database. Keep the key with your backups.
+  to back up as well as the database. Back the key up, and store it apart from the
+  database dumps.
 - **The port is bound to loopback.** Put a TLS-terminating reverse proxy in front for
   network access and set `TRUST_PROXY_HEADERS` / `SECURE_COOKIES`; see
   [Behind a reverse proxy](https://github.com/ragmux/ragmux/blob/main/docs/configuration.md#behind-a-reverse-proxy).

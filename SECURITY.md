@@ -143,5 +143,5 @@ of [Configuration](docs/configuration.md):
   (`GET /admin/api/security/logins`) and the NDJSON export for keeping the trail beyond
   `AUDIT_RETENTION_DAYS`
 
-Also keep `SECRET_KEY` with your backups and rotate it with `ragmux rotate-key` when it
+Also back `SECRET_KEY` up, store it apart from the database dumps, and rotate it with `ragmux rotate-key` when it
 may have leaked ([Backup and restore](docs/backup-restore.md#rotating-secret_key)).
