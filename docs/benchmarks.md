@@ -11,7 +11,7 @@ provider is called, and no other product is measured.
 | Item | Value |
 |---|---|
 | Date | 2026-12-30T06:21:53Z |
-| Ragmux | 0.8.2, build `v0.8.2-2-ga09adf7`, commit [`a09adf7`](https://github.com/Ragmux/ragmux/commit/a09adf7ccb7bea4f3e04324a0dfe8baad904b211). The commits after the `v0.8.2` tag change no gateway code. |
+| Ragmux | 0.8.2, build `v0.8.2-2-ga09adf7`, commit [`a09adf7`](https://github.com/Ragmux/ragmux/commit/a09adf7ccb7bea4f3e04324a0dfe8baad904b211). The commits after the `v0.8.2` tag change no gateway code. That commit is on the branch of [#63](https://github.com/Ragmux/ragmux/pull/63), which landed on `main` as [`4e8dc31`](https://github.com/Ragmux/ragmux/commit/4e8dc31803edcfee8640db5a2cc9de71c0b28d3e). |
 | Runner | GitHub-hosted `ubuntu-latest`: Intel(R) Xeon(R) 6975P-C (x86_64), 4 CPUs and 15.3 GiB available to the container engine |
 | Engine | Docker 29.4.2 on Ubuntu 26.04.1 LTS, storage driver `overlayfs` |
 | Load | 30 s per scenario after 3 s of warm-up |
