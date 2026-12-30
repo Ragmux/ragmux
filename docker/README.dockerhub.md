@@ -7,9 +7,9 @@ It sits between your applications and LLM providers. The Anthropic Messages API 
 state — users, model connections, projects, documents, chunks, vectors and metrics — lives
 in that one database.
 
-Providers: `openai`, `anthropic`, `gemini`, `deepseek`, `ollama` and `custom_openai`
-(vLLM, LM Studio, LiteLLM). JSON and SSE streaming, normalised to the OpenAI schema on the
-OpenAI-compatible endpoints, with an embedded dashboard at `/admin/`.
+Providers: `openai`, `azure_openai`, `anthropic`, `gemini`, `deepseek`, `ollama` and
+`custom_openai` (vLLM, LM Studio, LiteLLM). JSON and SSE streaming, normalised to the OpenAI
+schema on the OpenAI-compatible endpoints, with an embedded dashboard at `/admin/`.
 
 - Website: https://ragmux.com
 - Source and issues: https://github.com/ragmux/ragmux
