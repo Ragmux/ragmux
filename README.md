@@ -329,6 +329,7 @@ Reference pages are on <https://ragmux.com> and in this repository.
 | [Scaling](docs/scaling.md) | several replicas, shared state, leased ingestion, rolling restarts, rolling back |
 | [Dashboard](docs/dashboard.md) | every screen of the embedded dashboard |
 | [Observability](docs/observability.md) | `/metrics`, the metric table, `/readyz` vs `/healthz`, tracing |
+| [Benchmarks](docs/benchmarks.md) | measured footprint, added proxy latency and retrieval latency, and how to reproduce them |
 | [Changelog](CHANGELOG.md) | release notes |
 
 ## Project Status

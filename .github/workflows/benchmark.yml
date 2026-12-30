@@ -8,11 +8,6 @@ on:
         description: Measured time per scenario
         type: string
         default: 30s
-  # TEMPORARY: workflow_dispatch is only offered once this file is on the
-  # default branch. Remove this trigger before it gets there.
-  push:
-    branches: [plan/ai-gorunurluk]
-    paths: ["benchmarks/**"]
 
 permissions:
   contents: read
