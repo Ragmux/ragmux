@@ -6,6 +6,13 @@ All notable changes to Ragmux are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A reproducible benchmark.** `make bench` builds a throwaway Docker stack with a mock upstream and
+  writes one JSON file and one Markdown table: idle memory and image sizes, the latency the gateway
+  adds to non-streaming and streaming chat requests, and the latency of `POST /v1/retrieve` against a
+  seeded store. No provider is called. See [benchmarks/README.md](benchmarks/README.md).
+
 ## [0.8.2] - 2026-12-27
 
 ### Security
@@ -957,7 +964,7 @@ the API or the database schema is different. Upgrading is optional.
   `EMBEDDED_POSTGRES=false`) skips the embedded server; `PG_SHARED_BUFFERS` tunes it;
   `ragmux-aio postgres-only` runs Postgres alone for maintenance. Documented in
   [Deployment layouts](docs/configuration.md#deployment-layouts).
-  *Superseded by [0.4.1](#041--2026-09-19): Docker Hub (`ragmux/ragmux`) is the primary
+  *Superseded by [0.4.1](#041---2026-09-19): Docker Hub (`ragmux/ragmux`) is the primary
   registry; the `ghcr.io` names above remain as a mirror with identical tags.*
 - `scripts/backup.sh` and `scripts/restore.sh` detect the Compose layout (`LAYOUT=auto|split|aio`):
   in the all-in-one layout they run `pg_dump`/`pg_restore` inside the `ragmux` container as

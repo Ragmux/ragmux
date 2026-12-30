@@ -1,14 +1,13 @@
 # Ragmux
 
-A self-hosted AI gateway that exposes one OpenAI-compatible API for several LLM providers and adds retrieval from uploaded documents.
+Ragmux is a self-hosted AI gateway: one OpenAI-compatible and Anthropic-compatible API in front of several LLM providers, with built-in retrieval (RAG) from your own documents. One Go binary and one PostgreSQL database with pgvector — no Redis, no separate vector database.
 
 [![Designed & Maintained with Tan](https://muhammetsafak.com/badges/designed-maintained-with-tan.svg)](https://muhammetsafak.com/tan/)
 
 Ragmux sits between your applications and LLM providers. Provider credentials stay on the
 server, and a request can be augmented with passages retrieved from documents you upload
 (RAG). All state lives in one PostgreSQL database with the
-[pgvector](https://github.com/pgvector/pgvector) extension: no Redis and no separate vector
-database. More at <https://ragmux.com>.
+[pgvector](https://github.com/pgvector/pgvector) extension. More at <https://ragmux.com>.
 
 ## Features
 
@@ -94,8 +93,8 @@ created on first start (the password is 12 characters at least, 72 bytes at most
 empty database a shorter one stops the start with an error).
 
 - **`SECRET_KEY` encrypts the provider credentials.** Without it the gateway generates
-  `/data/ragmux/secret.key` inside the volume, which you then have to back up together
-  with the database. Keep the key with your backups.
+  `/data/ragmux/secret.key` inside the volume, which you then have to back up as well as
+  the database. Back the key up, and store it apart from the database dumps.
 - **The port is published on loopback only.** Put a TLS-terminating reverse proxy in front
   for network access; see [Deployment](#deployment). Change the mapping to `-p 8765:8765`
   only deliberately.
@@ -141,7 +140,8 @@ docker compose up -d
 ```
 
 That is the same all-in-one image and `/data` volume as the `docker run` above, with `.env`
-as the one place configuration lives. Keep the generated `SECRET_KEY` with your backups.
+as the one place configuration lives. Back the generated `SECRET_KEY` up, and store it apart
+from the database dumps.
 The other files layer on top:
 
 | File | What it runs |
@@ -330,6 +330,7 @@ Reference pages are on <https://ragmux.com> and in this repository.
 | [Scaling](docs/scaling.md) | several replicas, shared state, leased ingestion, rolling restarts, rolling back |
 | [Dashboard](docs/dashboard.md) | every screen of the embedded dashboard |
 | [Observability](docs/observability.md) | `/metrics`, the metric table, `/readyz` vs `/healthz`, tracing |
+| [Benchmarks](docs/benchmarks.md) | measured footprint, added proxy latency and retrieval latency, and how to reproduce them |
 | [Changelog](CHANGELOG.md) | release notes |
 
 ## Project Status

@@ -1,0 +1,101 @@
+# The benchmark stack. Run it through benchmarks/run.sh (`make bench`), which
+# generates the throwaway secrets and measures the containers. Nothing is
+# published on the host: the load generator runs inside the compose network, so
+# no port forwarding is part of any figure.
+name: ragmux-bench
+
+services:
+  # The split layout: the gateway and PostgreSQL in their own containers, so
+  # each one's memory and image size can be read separately. Default settings
+  # on both.
+  ragmux:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${VERSION:-dev}
+    image: ragmux-bench/app:latest
+    environment:
+      DATABASE_URL: postgres://ragmux:${BENCH_PG_PASSWORD:?run through benchmarks/run.sh}@postgres:5432/ragmux?sslmode=disable
+      SECRET_KEY: ${BENCH_SECRET_KEY:?run through benchmarks/run.sh}
+      ADMIN_PASSWORD: ${BENCH_ADMIN_PASSWORD:?run through benchmarks/run.sh}
+      # The mock upstream is a private address, which the SSRF guard refuses.
+      PRIVATE_UPSTREAM_ALLOWLIST: mockupstream
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/ragmux", "-healthcheck"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  postgres:
+    # The digest Dockerfile.aio builds on, so both layouts run the same server.
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    environment:
+      POSTGRES_USER: ragmux
+      POSTGRES_PASSWORD: ${BENCH_PG_PASSWORD:?run through benchmarks/run.sh}
+      POSTGRES_DB: ragmux
+    healthcheck:
+      # Over TCP: the temporary server of the first start only listens on the
+      # socket and must not count as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ragmux -d ragmux"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  mockupstream:
+    # Also builds the image `bench` runs; both tools are stdlib only.
+    build:
+      context: ..
+      dockerfile_inline: |
+        FROM golang:1.27-alpine
+        WORKDIR /src
+        COPY go.mod go.sum ./
+        COPY benchmarks/cmd ./benchmarks/cmd
+        RUN CGO_ENABLED=0 go build -trimpath -o /usr/local/bin/ ./benchmarks/cmd/bench ./benchmarks/cmd/mockupstream
+    image: ragmux-bench/tools:latest
+    command: ["mockupstream"]
+    environment:
+      # Passed through only when set; the default lives in the program.
+      - BENCH_UPSTREAM_DELAY
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/healthz"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  bench:
+    image: ragmux-bench/tools:latest
+    pull_policy: never
+    profiles: ["tools"]
+    # The invoking user, so the report in ./out is not owned by root.
+    user: "${BENCH_UID:-0}:${BENCH_GID:-0}"
+    entrypoint: ["bench"]
+    environment:
+      BENCH_ADMIN_PASSWORD: ${BENCH_ADMIN_PASSWORD:?run through benchmarks/run.sh}
+      BENCH_DURATION: ${BENCH_DURATION:-}
+      BENCH_WARMUP: ${BENCH_WARMUP:-}
+      BENCH_CONCURRENCY: ${BENCH_CONCURRENCY:-}
+      BENCH_RETRIEVE_CONCURRENCY: ${BENCH_RETRIEVE_CONCURRENCY:-}
+      BENCH_DOCS: ${BENCH_DOCS:-}
+    volumes:
+      - ./out:/out
+
+  # The default deployment (gateway and PostgreSQL in one container), started on
+  # its own for its idle memory and image size. It takes no load.
+  aio:
+    build:
+      context: ..
+      dockerfile: Dockerfile.aio
+      args:
+        VERSION: ${VERSION:-dev}
+    image: ragmux-bench/aio:latest
+    profiles: ["aio"]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ragmux", "-healthcheck"]
+      interval: 2s
+      timeout: 5s
+      start_period: 60s
+      retries: 60
