@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Ragmux/ragmux",
+  "title": "Ragmux",
+  "description": "Search a project's documents through the MCP server built into the self-hosted Ragmux AI gateway.",
+  "version": "0.0.0",
+  "websiteUrl": "https://ragmux.com/docs/api/#mcp-endpoint",
+  "repository": {
+    "url": "https://github.com/Ragmux/ragmux",
+    "source": "github"
+  }
+}

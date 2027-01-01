@@ -184,6 +184,20 @@ For a PostgreSQL you already operate, set `DATABASE_URL` and the default contain
 its embedded server, or run the `-app` image with `DATABASE_URL` and `SECRET_KEY`. See
 [Deployment layouts](docs/configuration.md#deployment-layouts).
 
+### Kubernetes (Helm)
+
+A **beta** Helm chart for the gateway-only image is in
+[`deploy/helm/ragmux`](deploy/helm/ragmux); install it from a clone of the repository. You
+bring the PostgreSQL and a Secret with `DATABASE_URL` and `SECRET_KEY`, and name that Secret
+in the chart's required `existingSecret` value; see
+[Kubernetes](docs/scaling.md#kubernetes).
+
+### Examples and agent skill
+
+[`examples/`](examples/) has runnable setups for Open WebUI, LibreChat, n8n, the Vercel AI
+SDK and Claude Code with its MCP client. For a coding agent that should set Ragmux up for
+you, there is a skill in [`skills/ragmux/SKILL.md`](skills/ragmux/SKILL.md).
+
 ## Usage
 
 The steps below use the management API; the dashboard at `/admin/` does the same through
@@ -361,6 +375,14 @@ Reference pages are on <https://ragmux.com> and in this repository.
 | [Observability](docs/observability.md) | `/metrics`, the metric table, `/readyz` vs `/healthz`, tracing |
 | [Benchmarks](docs/benchmarks.md) | measured footprint, added proxy latency and retrieval latency, and how to reproduce them |
 | [Changelog](CHANGELOG.md) | release notes |
+
+Also in this repository:
+
+| Path | Contents |
+|---|---|
+| [`examples/`](examples/) | runnable client integration examples |
+| [`skills/ragmux/SKILL.md`](skills/ragmux/SKILL.md) | setup skill for coding agents |
+| [`deploy/helm/ragmux`](deploy/helm/ragmux) | Helm chart (beta) for the gateway-only image |
 
 ### Comparisons
 

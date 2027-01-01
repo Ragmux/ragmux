@@ -18,6 +18,10 @@ All notable changes to Ragmux are documented here. The format follows
   to GHCR as a signed OCI chart.
 - **Runnable client integration examples** for Open WebUI, LibreChat, n8n, the Vercel AI SDK and
   Claude Code in [`examples/`](examples/README.md), each with a Compose file and pinned images.
+- **A setup skill for coding agents** in [`skills/ragmux`](skills/ragmux/SKILL.md): installation, the
+  base URL and `model` field, private upstreams, `/mcp` and common errors.
+- **An MCP registry entry.** Each release registers the gateway's built-in MCP server as
+  `io.github.Ragmux/ragmux`, with a link to its setup instructions.
 
 ## [0.8.2] - 2026-12-27
 
