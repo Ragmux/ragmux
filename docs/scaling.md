@@ -435,20 +435,43 @@ appears in `documents.claimed_by`.
 
 ## Kubernetes
 
-- A plain `Deployment` with `replicas: N`; no `StatefulSet`, no volume. The only
-  mounts a replica needs are its configuration.
-- `SECRET_KEY` and `DATABASE_URL` from a `Secret`. `SECRET_KEY_FILE` and
-  `DATABASE_URL_FILE` read a mounted file instead, if you prefer that.
+There is a Helm chart, in beta, in [`deploy/helm/ragmux`](../deploy/helm/ragmux). It runs
+the gateway-only `-app` image in front of a PostgreSQL that you run, and takes
+`DATABASE_URL` and `SECRET_KEY` from a `Secret` you create. It does not support the
+`*_FILE` variables or a Vault or AWS KMS key source. From a clone of the repository:
+
+```sh
+kubectl create namespace ragmux
+kubectl -n ragmux create secret generic ragmux \
+  --from-literal=DATABASE_URL='postgres://user:password@host:5432/ragmux?sslmode=require' \
+  --from-literal=SECRET_KEY="$(openssl rand -hex 32)" \
+  --from-literal=ADMIN_PASSWORD='<12 characters or more>'
+
+helm install ragmux ./deploy/helm/ragmux -n ragmux --set existingSecret=ragmux
+```
+
+The [chart README](../deploy/helm/ragmux/README.md) lists the requirements and the values.
+What the chart sets, and what to do in a manifest of your own:
+
+- A plain `Deployment` with `replicas: N`; no `StatefulSet`, no persistent volume. A
+  replica needs its configuration and a writable `/tmp` for large uploads.
+- `SECRET_KEY` and `DATABASE_URL` from a `Secret`. In your own manifest,
+  `SECRET_KEY_FILE` and `DATABASE_URL_FILE` read a mounted file instead, if you prefer
+  that.
 - `terminationGracePeriodSeconds: 90` or more - see above.
+- A short `preStop` sleep (Kubernetes 1.30 or newer), so the `Service` and the ingress
+  drop a pod before it stops listening. The chart waits 5 seconds.
 - Liveness on `GET /healthz`, which pings the database. Readiness on either:
   `/healthz` keeps the 0.3 behaviour (ready as soon as the process listens and
   the pool answers), `/readyz` additionally holds a replica back until the
   schema it needs is applied - see above for how it behaves mid-upgrade. Give
-  readiness a short period.
+  readiness a short period. The chart uses `/readyz`, and a startup probe that
+  gives migrations 5 minutes before liveness starts counting.
 - A `Service` of type `ClusterIP` and any ingress controller. **Do not set
   session affinity.** Turn response buffering off for the ingress
   (`nginx.ingress.kubernetes.io/proxy-buffering: "off"`) and raise
-  `proxy-read-timeout` past `STREAM_MAX_DURATION`.
+  `proxy-read-timeout` past `STREAM_MAX_DURATION`. The chart creates the
+  `Service`; the ingress is yours.
 - Scale ingestion with `INGEST_WORKERS` per replica rather than with replicas
   alone: workers are cheap, replicas each cost a connection pool.
 - A `PodDisruptionBudget` of `maxUnavailable: 1` keeps a node drain from

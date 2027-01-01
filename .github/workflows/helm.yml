@@ -1,0 +1,216 @@
+name: Helm
+
+# The chart is linted and rendered, then installed on a kind cluster against a
+# PostgreSQL with pgvector. The install pulls the released image the chart
+# names by default, not one built from the branch.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/helm/**"
+      - ".github/workflows/helm.yml"
+  pull_request:
+    paths:
+      - "deploy/helm/**"
+      - ".github/workflows/helm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: helm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint
+        run: |
+          helm version
+          helm lint deploy/helm/ragmux
+          helm lint --strict deploy/helm/ragmux --set existingSecret=ragmux
+
+      - name: Template refuses a missing Secret name
+        run: |
+          if helm template ragmux deploy/helm/ragmux >"$RUNNER_TEMP/out" 2>"$RUNNER_TEMP/err"; then
+            echo "::error::helm template succeeded without existingSecret"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/err"
+          grep -q 'existingSecret is required' "$RUNNER_TEMP/err"
+
+      - name: Template refuses a credential in extraEnv
+        run: |
+          if helm template ragmux deploy/helm/ragmux --set existingSecret=ragmux \
+            --set 'extraEnv[0].name=SECRET_KEY' --set 'extraEnv[0].value=plain' \
+            >"$RUNNER_TEMP/out" 2>"$RUNNER_TEMP/err"; then
+            echo "::error::helm template accepted SECRET_KEY in extraEnv"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/err"
+          grep -q 'extraEnv must not set SECRET_KEY' "$RUNNER_TEMP/err"
+
+      - name: Template refuses variables the chart does not support
+        run: |
+          for name in SECRET_KEY_SOURCE SECRET_KEY_FILE DATABASE_URL_FILE; do
+            if helm template ragmux deploy/helm/ragmux --set existingSecret=ragmux \
+              --set "extraEnv[0].name=$name" --set 'extraEnv[0].value=x' \
+              >"$RUNNER_TEMP/out" 2>"$RUNNER_TEMP/err"; then
+              echo "::error::helm template accepted $name in extraEnv"
+              exit 1
+            fi
+            cat "$RUNNER_TEMP/err"
+            grep -q "extraEnv must not set $name" "$RUNNER_TEMP/err"
+          done
+
+      - name: preStop sleep only where Kubernetes has it
+        run: |
+          render() {
+            helm template ragmux deploy/helm/ragmux --set existingSecret=ragmux "$@" >"$RUNNER_TEMP/prestop.yaml"
+          }
+          render --kube-version 1.30.0
+          grep -q 'preStop:' "$RUNNER_TEMP/prestop.yaml"
+          for args in '--kube-version 1.29.0' '--kube-version 1.30.0 --set preStopSleepSeconds=0'; do
+            # shellcheck disable=SC2086 # two or more arguments in one string
+            render $args
+            if grep -q 'preStop:' "$RUNNER_TEMP/prestop.yaml"; then
+              echo "::error::preStop rendered with $args"
+              exit 1
+            fi
+          done
+
+      - name: Rendered manifests
+        run: |
+          helm template ragmux deploy/helm/ragmux --set existingSecret=ragmux | tee "$RUNNER_TEMP/manifests.yaml"
+          yq -o=json 'select(.kind == "Deployment")' "$RUNNER_TEMP/manifests.yaml" >"$RUNNER_TEMP/deployment.json"
+          app="$(sed -n 's/^appVersion: *"\(.*\)"$/\1/p' deploy/helm/ragmux/Chart.yaml)"
+          jq -e --arg image "ghcr.io/ragmux/ragmux:${app}-app" '
+            .spec.template.spec.containers[0] as $c
+            | $c.image == $image
+              and $c.livenessProbe.httpGet.path == "/healthz"
+              and $c.readinessProbe.httpGet.path == "/readyz"
+              and ([$c.env[] | select(.name == "DATABASE_URL" or .name == "SECRET_KEY")]
+                | length == 2 and all(.valueFrom.secretKeyRef.name == "ragmux" and (has("value") | not)))
+          ' "$RUNNER_TEMP/deployment.json"
+          if grep -q '^kind: Secret' "$RUNNER_TEMP/manifests.yaml"; then
+            echo "::error::the chart renders a Secret"
+            exit 1
+          fi
+
+  install:
+    name: install on kind
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: static
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create the cluster
+        run: |
+          kind version
+          kind create cluster --wait 120s
+          kubectl create namespace ragmux
+          kubectl config set-context --current --namespace ragmux
+
+      # Throwaway values: the cluster is gone when the runner is.
+      - name: Secrets
+        run: |
+          db_password="$(openssl rand -hex 16)"
+          secret_key="$(openssl rand -hex 32)"
+          admin_password="$(openssl rand -hex 16)"
+          for v in "$db_password" "$secret_key" "$admin_password"; do echo "::add-mask::$v"; done
+          kubectl create secret generic postgres --from-literal=POSTGRES_PASSWORD="$db_password"
+          kubectl create secret generic ragmux-credentials \
+            --from-literal=DATABASE_URL="postgres://ragmux:${db_password}@postgres:5432/ragmux?sslmode=disable" \
+            --from-literal=SECRET_KEY="$secret_key" \
+            --from-literal=ADMIN_PASSWORD="$admin_password"
+
+      # pg_isready over TCP: the server that runs initdb listens on the unix
+      # socket only, so this is not ready before the real one is.
+      - name: PostgreSQL with pgvector
+        run: |
+          kubectl apply -f - <<'YAML'
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: postgres
+          spec:
+            selector:
+              matchLabels: {app: postgres}
+            template:
+              metadata:
+                labels: {app: postgres}
+              spec:
+                containers:
+                  - name: postgres
+                    image: pgvector/pgvector:pg17
+                    env:
+                      - {name: POSTGRES_USER, value: ragmux}
+                      - {name: POSTGRES_DB, value: ragmux}
+                      - name: POSTGRES_PASSWORD
+                        valueFrom:
+                          secretKeyRef: {name: postgres, key: POSTGRES_PASSWORD}
+                    ports:
+                      - containerPort: 5432
+                    readinessProbe:
+                      exec:
+                        command: [pg_isready, -h, 127.0.0.1, -U, ragmux, -d, ragmux]
+                      periodSeconds: 3
+          ---
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: postgres
+          spec:
+            selector: {app: postgres}
+            ports:
+              - port: 5432
+          YAML
+          kubectl rollout status deployment/postgres --timeout=300s
+
+      - name: Install the chart
+        run: |
+          helm install ragmux deploy/helm/ragmux --namespace ragmux \
+            --set existingSecret=ragmux-credentials --wait --timeout 5m
+          kubectl get deployment,pod,service,poddisruptionbudget
+
+      - name: /readyz and /healthz answer 200
+        run: |
+          kubectl port-forward service/ragmux 8765:8765 >"$RUNNER_TEMP/port-forward" 2>&1 &
+          trap 'kill $!' EXIT
+          get() {
+            curl -sS --fail-with-body --retry 20 --retry-delay 1 --retry-connrefused \
+              -o "$RUNNER_TEMP/body" -w '%{http_code}' "http://localhost:8765$1"
+          }
+          test "$(get /readyz)" = 200
+          cat "$RUNNER_TEMP/body"
+          jq -e '.status == "ok" and .migrations == .expected_migrations' "$RUNNER_TEMP/body"
+          test "$(get /healthz)" = 200
+          jq -e '.status == "ok"' "$RUNNER_TEMP/body"
+
+      - name: Cluster state and logs
+        if: failure()
+        run: |
+          kubectl get all
+          kubectl describe pods
+          kubectl logs --selector app.kubernetes.io/name=ragmux --tail 200 --prefix
+          kubectl logs deployment/postgres --tail 100
+
+      - name: Delete the cluster
+        if: always()
+        run: kind delete cluster

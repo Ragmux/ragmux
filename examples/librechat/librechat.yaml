@@ -1,0 +1,15 @@
+version: 1.3.21
+cache: true
+endpoints:
+  custom:
+    - name: 'Ragmux'
+      apiKey: '${RAGMUX_API_KEY}'
+      baseURL: 'http://ragmux:8765/v1'
+      models:
+        # Used when the model list cannot be fetched. A project without routes
+        # accepts any model name.
+        default: ['default']
+        # Read the list from GET /v1/models.
+        fetch: true
+      titleConvo: false
+      modelDisplayLabel: 'Ragmux'

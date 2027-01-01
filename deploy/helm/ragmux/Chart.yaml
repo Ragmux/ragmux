@@ -1,0 +1,32 @@
+apiVersion: v2
+name: ragmux
+description: Self-hosted AI gateway with built-in RAG, in front of an external PostgreSQL with pgvector (beta chart).
+type: application
+# A release packages the chart with both set from its tag (release.yml). Keep
+# them at the latest release, so an install from a clone runs a published image.
+version: 0.8.2
+appVersion: "0.8.2"
+kubeVersion: ">=1.23.0-0"
+home: https://ragmux.com
+sources:
+  # First entry: it links the GHCR package to the repository.
+  - https://github.com/Ragmux/ragmux
+keywords:
+  - ai-gateway
+  - llm
+  - llm-gateway
+  - rag
+  - openai
+  - anthropic
+  - pgvector
+maintainers:
+  - name: Ragmux
+    url: https://github.com/Ragmux
+annotations:
+  artifacthub.io/category: ai-machine-learning
+  artifacthub.io/license: AGPL-3.0-or-later
+  # The chart is beta: values may still change between releases.
+  artifacthub.io/prerelease: "true"
+  artifacthub.io/links: |
+    - name: Documentation
+      url: https://ragmux.com/docs/scaling/

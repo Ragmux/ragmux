@@ -1,0 +1,254 @@
+name: Examples
+
+# Each directory in examples/ is started with its pinned images and a mock
+# upstream (no provider key), and a chat request goes through its client or its
+# client's network. The examples run the released Ragmux image, not the branch.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "examples/**"
+      - "benchmarks/cmd/mockupstream/**"
+      - ".github/workflows/examples.yml"
+  pull_request:
+    paths:
+      - "examples/**"
+      - "benchmarks/cmd/mockupstream/**"
+      - ".github/workflows/examples.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: examples-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Shell syntax
+        run: |
+          bash -n examples/bootstrap.sh
+          shellcheck examples/bootstrap.sh
+      - name: Compose files
+        run: |
+          for dir in examples/*/; do
+            echo "== $dir"
+            docker compose --project-directory "$dir" -f "$dir/compose.yml" config -q
+            docker compose --project-directory "$dir" -f "$dir/compose.yml" -f examples/compose.mock.yml config -q
+          done
+
+  example:
+    name: ${{ matrix.example }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: static
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [open-webui, librechat, n8n, vercel-ai-sdk, claude-code]
+    env:
+      # Plain `docker compose` in the steps below includes the mock upstream.
+      COMPOSE_FILE: compose.yml:../compose.mock.yml
+    defaults:
+      run:
+        shell: bash
+        working-directory: examples/${{ matrix.example }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Throwaway values: the stack is gone when the runner is. A later line
+      # wins over the empty one copied from .env.example.
+      - name: Write .env
+        run: |
+          cp .env.example .env
+          {
+            echo "ADMIN_PASSWORD=$(openssl rand -hex 16)"
+            echo "SECRET_KEY=$(openssl rand -hex 32)"
+            echo "PROVIDER_TYPE=custom_openai"
+            echo "PROVIDER_BASE_URL=http://mockupstream:9100/v1"
+            echo "PROVIDER_API_KEY=mock-upstream-key"
+            echo "MODEL_NAME=mock-chat"
+          } >>.env
+
+      - name: LibreChat secrets
+        if: matrix.example == 'librechat'
+        run: |
+          {
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "JWT_REFRESH_SECRET=$(openssl rand -hex 32)"
+            echo "CREDS_KEY=$(openssl rand -hex 32)"
+            echo "CREDS_IV=$(openssl rand -hex 16)"
+          } >>.env
+
+      - name: Embedding model for the MCP search tool
+        if: matrix.example == 'claude-code'
+        run: echo "EMBEDDING_MODEL_NAME=mock-embed" >>.env
+
+      - name: Start Ragmux
+        run: docker compose up -d --build --wait --wait-timeout 300 ragmux mockupstream
+
+      - name: bootstrap.sh refuses a wrong password
+        run: |
+          if ADMIN_PASSWORD=not-the-password ../bootstrap.sh >"$RUNNER_TEMP/out" 2>"$RUNNER_TEMP/err"; then
+            echo "::error::bootstrap.sh succeeded with a wrong password"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/err"
+          grep -q 'HTTP 401' "$RUNNER_TEMP/err"
+          test ! -s "$RUNNER_TEMP/out"
+
+      - name: bootstrap.sh stops at a refused connection
+        run: |
+          if PROJECT_NAME=invalid-settings PROVIDER_BASE_URL=not-a-url \
+            ../bootstrap.sh >"$RUNNER_TEMP/out" 2>"$RUNNER_TEMP/err"; then
+            echo "::error::bootstrap.sh succeeded with an invalid base URL"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/err"
+          grep -q 'HTTP 400' "$RUNNER_TEMP/err"
+          if grep -q 'created' "$RUNNER_TEMP/err"; then
+            echo "::error::bootstrap.sh went on after the refusal"
+            exit 1
+          fi
+          test ! -s "$RUNNER_TEMP/out"
+
+      - name: bootstrap.sh
+        run: |
+          ../bootstrap.sh >>.env
+          key="$(sed -n 's/^RAGMUX_API_KEY=//p' .env | tail -n 1)"
+          case "$key" in
+            sk-proj-*) echo "::add-mask::$key" ;;
+            *) echo "::error::no project key in .env"; exit 1 ;;
+          esac
+          echo "RAGMUX_API_KEY=$key" >>"$GITHUB_ENV"
+
+      - name: Start the client
+        if: matrix.example == 'open-webui' || matrix.example == 'librechat' || matrix.example == 'n8n'
+        run: docker compose up -d --wait --wait-timeout 600
+
+      - name: Open WebUI lists the model and answers, streamed and not
+        if: matrix.example == 'open-webui'
+        run: |
+          url=http://localhost:3000
+          token="$(curl -sS --fail-with-body "$url/api/v1/auths/signup" \
+            -H 'Content-Type: application/json' \
+            -d "{\"name\":\"CI\",\"email\":\"ci@example.com\",\"password\":\"$(openssl rand -hex 16)\"}" |
+            jq -er .token)"
+          auth="Authorization: Bearer $token"
+          curl -sS --fail-with-body "$url/api/models" -H "$auth" |
+            jq -e '[.data[].id] | index("mock-chat") != null'
+          chat() {
+            curl -sS --fail-with-body --max-time 120 "$url/api/chat/completions" -H "$auth" \
+              -H 'Content-Type: application/json' \
+              -d "{\"model\":\"mock-chat\",\"stream\":$1,\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}]}"
+          }
+          chat false | tee "$RUNNER_TEMP/answer"
+          jq -e '.choices[0].message.content | contains("word31")' "$RUNNER_TEMP/answer"
+          chat true | tee "$RUNNER_TEMP/stream"
+          grep -q 'word31' "$RUNNER_TEMP/stream"
+          grep -q '\[DONE\]' "$RUNNER_TEMP/stream"
+
+      - name: LibreChat fetches the model list and answers
+        if: matrix.example == 'librechat'
+        run: |
+          url=http://localhost:3080
+          # LibreChat refuses chat requests from a non-browser user agent.
+          agent='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
+          post() {
+            curl -sS --fail-with-body --max-time 60 -A "$agent" -H "Origin: $url" \
+              -H 'Content-Type: application/json' "$url$1" -d "$2" "${@:3}"
+          }
+          password="$(openssl rand -hex 16)"
+          post /api/auth/register "$(jq -n --arg p "$password" \
+            '{name: "CI User", username: "ciuser", email: "ci@example.com", password: $p, confirm_password: $p}')"
+          echo
+          token="$(post /api/auth/login "$(jq -n --arg p "$password" '{email: "ci@example.com", password: $p}')" |
+            jq -er .token)"
+          auth="Authorization: Bearer $token"
+
+          # fetch: true, so the list is Ragmux's GET /v1/models.
+          curl -sS --fail-with-body -A "$agent" "$url/api/models" -H "$auth" | tee "$RUNNER_TEMP/models"
+          echo
+          jq -e '.Ragmux | index("mock-chat") != null' "$RUNNER_TEMP/models"
+
+          message="$(jq -n --arg id "$(uuidgen)" '{text: "Say hello.", endpoint: "Ragmux", endpointType: "custom",
+            model: "mock-chat", conversationId: null, messageId: $id,
+            parentMessageId: "00000000-0000-0000-0000-000000000000", isCreatedByUser: true, sender: "User"}')"
+          post /api/agents/chat/Ragmux "$message" -H "$auth" | tee "$RUNNER_TEMP/start"
+          echo
+          conversation="$(jq -er .conversationId "$RUNNER_TEMP/start")"
+
+          # The answer is generated in the background; read the stored messages.
+          for _ in $(seq 1 60); do
+            curl -sS -A "$agent" "$url/api/messages/$conversation" -H "$auth" >"$RUNNER_TEMP/messages" || true
+            if jq -e '[.[] | select(.isCreatedByUser == false) | tostring | contains("word31")] | any' \
+              "$RUNNER_TEMP/messages" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/messages"
+          echo "::error::no answer from the mock upstream in the conversation"
+          exit 1
+
+      - name: n8n runs the workflow
+        if: matrix.example == 'n8n'
+        run: |
+          jq -n '[{id: "ragmuxCredential", name: "Ragmux", type: "openAiApi",
+            data: {apiKey: env.RAGMUX_API_KEY, url: "http://ragmux:8765/v1"}}]' |
+            docker compose exec -T n8n sh -c 'umask 077 && cat >/tmp/credential.json'
+          docker compose exec -T n8n n8n import:credentials --input=/tmp/credential.json
+          docker compose exec -T n8n rm /tmp/credential.json
+          docker compose exec -T n8n n8n import:workflow --input=/workflows/ragmux-chat.json
+          # The running server holds the default task broker port.
+          docker compose exec -T -e N8N_RUNNERS_BROKER_PORT=5690 n8n \
+            n8n execute --id=ragmuxChat --rawOutput | tee "$RUNNER_TEMP/execution"
+          grep -q 'word31' "$RUNNER_TEMP/execution"
+
+      - name: The Vercel AI SDK script, in the compose network
+        if: matrix.example == 'vercel-ai-sdk'
+        run: |
+          docker compose run --rm --build -T app | tee "$RUNNER_TEMP/answer"
+          grep -q '^generateText: .*word31' "$RUNNER_TEMP/answer"
+          grep -q '^streamText: .*word31' "$RUNNER_TEMP/answer"
+
+      - name: Claude Code answers and connects to the MCP server
+        if: matrix.example == 'claude-code'
+        env:
+          ANTHROPIC_BASE_URL: http://localhost:8765
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+          MCP_CONNECTION_NONBLOCKING: "0"
+        run: |
+          curl -sS --fail-with-body http://localhost:8765/mcp \
+            -H "Authorization: Bearer $RAGMUX_API_KEY" -H 'Content-Type: application/json' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' |
+            jq -e '[.result.tools[].name] | index("search_claude_code_docs") != null'
+
+          npm install -g @anthropic-ai/claude-code@2.1.358
+          claude --version
+          ANTHROPIC_API_KEY="$RAGMUX_API_KEY" timeout 180 claude -p 'Say hello.' \
+            --mcp-config mcp.json --strict-mcp-config \
+            --output-format stream-json --verbose </dev/null | tee "$RUNNER_TEMP/session"
+          jq -se '[.[] | select(.type == "system" and .subtype == "init") | .mcp_servers[]
+            | select(.name == "ragmux" and .status == "connected")] | length > 0' "$RUNNER_TEMP/session"
+          jq -se '[.[] | select(.type == "result") | .result | contains("word31")] | any' "$RUNNER_TEMP/session"
+
+      - name: Container logs
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail 200
+
+      - name: Stop
+        if: always()
+        run: docker compose down --volumes --remove-orphans

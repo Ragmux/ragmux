@@ -170,3 +170,115 @@ jobs:
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           generate_release_notes: true
+
+  # The Helm chart, as an OCI artifact next to the images. Version and
+  # appVersion come from the tag, so the chart installs the "-app" image of
+  # the same release; it is pushed only once that image exists.
+  chart:
+    runs-on: ubuntu-latest
+    needs: image
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # For cosign and oras; helm keeps its own registry credentials.
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package the chart
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          helm lint deploy/helm/ragmux
+          helm package deploy/helm/ragmux --version "$version" --app-version "$version" \
+            --destination "$RUNNER_TEMP/chart"
+      - name: Push and sign the chart
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm push "$RUNNER_TEMP/chart/ragmux-${GITHUB_REF_NAME#v}.tgz" oci://ghcr.io/ragmux/charts 2>&1 |
+            tee "$RUNNER_TEMP/push"
+          digest="$(sed -n 's/^Digest: *//p' "$RUNNER_TEMP/push")"
+          if [[ "$digest" != sha256:* ]]; then
+            echo "::error::no digest in the output of helm push"
+            exit 1
+          fi
+          cosign sign --yes "ghcr.io/ragmux/charts/ragmux@${digest}"
+      # Artifact Hub reads the repository metadata from a fixed tag. Published
+      # only once the file carries the repositoryID Artifact Hub issued.
+      - name: Check the Artifact Hub metadata
+        id: artifacthub
+        run: |
+          if grep -q '^repositoryID:' deploy/helm/artifacthub-repo.yml; then
+            echo "publish=true" >>"$GITHUB_OUTPUT"
+          fi
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+        if: steps.artifacthub.outputs.publish == 'true'
+      - name: Publish the Artifact Hub metadata
+        if: steps.artifacthub.outputs.publish == 'true'
+        working-directory: deploy/helm
+        run: |
+          oras push ghcr.io/ragmux/charts/ragmux:artifacthub.io \
+            --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
+            artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
+
+  # The official MCP registry entry (server.json). The MCP server is embedded in
+  # the gateway, so the entry has no package and no remote, only a link to the
+  # setup page. A job of its own: the images are already published when it
+  # starts, and a registry failure leaves them alone.
+  mcp-registry:
+    runs-on: ubuntu-latest
+    needs: image
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # Bump both together; the checksum is the linux_amd64 line of the
+      # release's registry_<version>_checksums.txt.
+      MCP_PUBLISHER_VERSION: v1.8.69
+      MCP_PUBLISHER_SHA256: f750aaa8036cc1073286149f22e1d45a11bbc06b6854b64486d812d24e4217be
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Download and verify mcp-publisher
+        run: |
+          archive=mcp-publisher_linux_amd64.tar.gz
+          url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --proto '=https' --retry 3 \
+            --remote-name "$url/$archive" --remote-name "$url/$archive.sigstore.json"
+          echo "${MCP_PUBLISHER_SHA256}  ${archive}" | sha256sum --check
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$archive"
+          tar -xzf "$archive" mcp-publisher
+      - name: Set the version from the tag
+        run: |
+          jq --arg version "${GITHUB_REF_NAME#v}" '.version = $version' server.json >"$RUNNER_TEMP/server.json"
+      # The GitHub OIDC token grants io.github.<repository owner>/*, matched
+      # case-sensitively. A published version cannot be changed, so a rerun of
+      # this job accepts an identical entry.
+      - name: Publish to the MCP registry
+        run: |
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish --skip-existing "$RUNNER_TEMP/server.json"

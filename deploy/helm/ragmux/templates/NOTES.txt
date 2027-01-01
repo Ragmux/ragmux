@@ -1,0 +1,12 @@
+Ragmux {{ .Chart.AppVersion }} (beta chart). Wait for the replicas, then open the dashboard:
+
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "ragmux.fullname" . }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "ragmux.fullname" . }} 8765:{{ .Values.service.port }}
+  open http://localhost:8765/admin/
+
+If the Secret "{{ .Values.existingSecret }}" has no ADMIN_PASSWORD and the database has no
+user yet, the first visitor of /admin/ creates the administrator. Do that before you
+expose the Service.
+
+The chart creates no Ingress. Behind your own, turn response buffering off and raise the
+read timeout past STREAM_MAX_DURATION: https://ragmux.com/docs/scaling/

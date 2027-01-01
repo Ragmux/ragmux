@@ -81,6 +81,12 @@ Released in 0.8.0.
   allowlists, and anonymisation of a user's personal data that keeps their usage history.
 - Allow and deny lists per project for the request fields the gateway passes through unread.
 
+## Unreleased
+
+- A Helm chart for the gateway-only image, in beta:
+  [`deploy/helm/ragmux`](deploy/helm/ragmux). It installs from a clone today and is
+  published to GHCR as an OCI chart from the next release.
+
 ## v0.9 — ingest, evaluation and scale
 
 - More input formats (CSV, XLSX, PPTX), token-based chunking, and re-embedding only the
@@ -103,8 +109,7 @@ and deprecations follow a published policy.
 - Document-level access control (the design is still to be settled).
 - A `/v1/responses` endpoint, starting with the stateless subset.
 - OpenAPI 3.1 for the gateway and admin APIs, checked in CI against the handlers.
-- A Helm chart for the gateway-only image, and declarative `apply` and `export` commands
-  with a management CLI.
+- Declarative `apply` and `export` commands with a management CLI.
 - A public read-only demo.
 
 ## Not scheduled

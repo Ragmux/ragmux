@@ -1,0 +1,35 @@
+# Overlay for trying an example without a provider account, and for CI: it adds
+# the mock upstream of the benchmark (benchmarks/cmd/mockupstream), which
+# answers every chat request with the fixed words "word0 ... word31".
+#
+# Use it from an example directory of a clone of the repository:
+#
+#   export COMPOSE_FILE=compose.yml:../compose.mock.yml
+#
+# and in .env: PROVIDER_TYPE=custom_openai,
+# PROVIDER_BASE_URL=http://mockupstream:9100/v1, MODEL_NAME=mock-chat.
+# Relative paths resolve against the example directory, not this one.
+services:
+  ragmux:
+    environment:
+      # The mock is a private address, which the SSRF guard refuses otherwise.
+      PRIVATE_UPSTREAM_ALLOWLIST: mockupstream
+    depends_on:
+      mockupstream:
+        condition: service_healthy
+
+  mockupstream:
+    build:
+      context: ../..
+      dockerfile_inline: |
+        FROM golang:1.27-alpine
+        WORKDIR /src
+        COPY go.mod go.sum ./
+        COPY benchmarks/cmd/mockupstream ./benchmarks/cmd/mockupstream
+        RUN CGO_ENABLED=0 go build -trimpath -o /usr/local/bin/mockupstream ./benchmarks/cmd/mockupstream
+    command: ["mockupstream"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/healthz"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
