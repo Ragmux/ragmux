@@ -1,0 +1,8 @@
+# Artifact Hub repository metadata for oci://ghcr.io/ragmux/charts/ragmux.
+# https://artifacthub.io/docs/topics/repositories/
+#
+# After adding the repository on Artifact Hub, put the ID it shows below. The
+# next release then publishes this file next to the chart, which marks the
+# repository as a verified publisher. Until then the release skips it.
+#
+# repositoryID: 00000000-0000-0000-0000-000000000000

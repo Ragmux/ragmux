@@ -12,6 +12,12 @@ All notable changes to Ragmux are documented here. The format follows
   writes one JSON file and one Markdown table: idle memory and image sizes, the latency the gateway
   adds to non-streaming and streaming chat requests, and the latency of `POST /v1/retrieve` against a
   seeded store. No provider is called. See [benchmarks/README.md](benchmarks/README.md).
+- **A Helm chart (beta)** for the gateway-only `-app` image, in
+  [`deploy/helm/ragmux`](deploy/helm/ragmux/README.md). It needs a PostgreSQL that you run and
+  takes `DATABASE_URL` and `SECRET_KEY` from a `Secret` you create. Each release also publishes it
+  to GHCR as a signed OCI chart.
+- **Runnable client integration examples** for Open WebUI, LibreChat, n8n, the Vercel AI SDK and
+  Claude Code in [`examples/`](examples/README.md), each with a Compose file and pinned images.
 
 ## [0.8.2] - 2026-12-27
 

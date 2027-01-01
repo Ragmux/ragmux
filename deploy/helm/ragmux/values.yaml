@@ -1,0 +1,111 @@
+# Required. Name of a Secret in the release namespace; the chart never creates
+# one and takes no credential as a value. The Secret holds:
+#   DATABASE_URL    PostgreSQL 14+ with the vector extension
+#   SECRET_KEY      64 hex characters (openssl rand -hex 32), the same for every
+#                   replica; keep it, it decrypts the stored provider keys
+#   ADMIN_PASSWORD  optional, 12 characters or more: creates the first
+#                   administrator. Without it, whoever opens /admin/ first does.
+existingSecret: ""
+
+# Key names inside that Secret, for a Secret that is laid out differently.
+secretKeys:
+  databaseUrl: DATABASE_URL
+  secretKey: SECRET_KEY
+  # Optional in the Secret. Set to "" to not read it at all.
+  adminPassword: ADMIN_PASSWORD
+
+# Each replica opens up to DB_MAX_CONNS (default 10) database connections.
+replicaCount: 2
+
+image:
+  repository: ghcr.io/ragmux/ragmux
+  # Empty means "<appVersion>-app", the gateway-only image. The all-in-one tags
+  # (without "-app") carry their own PostgreSQL and do not work with this chart.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Further environment variables (docs/configuration.md), as a Kubernetes env
+# list. DATABASE_URL, SECRET_KEY, ADMIN_PASSWORD and PORT are set by the chart.
+# The beta chart does not support SECRET_KEY_FILE, DATABASE_URL_FILE or a Vault /
+# AWS KMS key source (SECRET_KEY_SOURCE).
+extraEnv: []
+# - name: LOG_LEVEL
+#   value: debug
+# - name: METRICS_ENABLED
+#   value: "true"
+# - name: METRICS_TOKEN
+#   valueFrom:
+#     secretKeyRef: {name: ragmux-metrics, key: token}
+
+# For files the gateway reads, such as the database server's CA certificate.
+extraVolumes: []
+extraVolumeMounts: []
+
+service:
+  type: ClusterIP
+  port: 8765
+  annotations: {}
+
+resources: {}
+# requests:
+#   cpu: 100m
+#   memory: 128Mi
+
+# Liveness and startup use GET /healthz, readiness GET /readyz. These are the
+# timings only. The startup probe allows 5 minutes for schema migrations before
+# the liveness probe takes over.
+probes:
+  startup:
+    periodSeconds: 5
+    failureThreshold: 60
+    timeoutSeconds: 3
+  liveness:
+    # /healthz pings the database, so a short database outage must not restart
+    # every replica.
+    periodSeconds: 20
+    failureThreshold: 6
+    timeoutSeconds: 5
+  readiness:
+    periodSeconds: 5
+    failureThreshold: 2
+    timeoutSeconds: 5
+
+# Shutdown drains requests and ingestion jobs; docs/scaling.md explains the 90.
+terminationGracePeriodSeconds: 90
+
+# A replica stops listening as soon as it gets SIGTERM, while the cluster may
+# still be sending it connections. This wait comes first and counts against the
+# grace period above. It needs Kubernetes 1.30 and is left out on older
+# clusters; 0 turns it off.
+preStopSleepSeconds: 5
+
+# Rendered only when replicaCount is above 1.
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+podSecurityContext:
+  runAsNonRoot: true
+  # The "nonroot" user of the distroless image.
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
