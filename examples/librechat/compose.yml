@@ -1,0 +1,82 @@
+# Ragmux with LibreChat and its MongoDB. Steps: README.md.
+name: ragmux-example-librechat
+
+services:
+  ragmux:
+    image: ragmux/ragmux:0.8.2
+    restart: unless-stopped
+    ports:
+      # Loopback only: the dashboard is at http://localhost:8765/admin/
+      - "127.0.0.1:8765:8765"
+    environment:
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SECRET_KEY: ${SECRET_KEY:-}
+      PRIVATE_UPSTREAM_ALLOWLIST: ${PRIVATE_UPSTREAM_ALLOWLIST:-}
+    extra_hosts:
+      # For a model server on the Docker host (Ollama, vLLM) on Linux too.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ragmux-data:/data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ragmux", "-healthcheck"]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+
+  librechat:
+    image: ghcr.io/librechat-ai/librechat:v0.9.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3080:3080"
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3080"
+      MONGO_URI: mongodb://mongodb:27017/LibreChat
+      DOMAIN_CLIENT: http://localhost:3080
+      DOMAIN_SERVER: http://localhost:3080
+      # Required by LibreChat; README.md shows how to generate them.
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+      CREDS_KEY: ${CREDS_KEY:-}
+      CREDS_IV: ${CREDS_IV:-}
+      # A local example without a mail server.
+      ALLOW_EMAIL_LOGIN: "true"
+      ALLOW_UNVERIFIED_EMAIL_LOGIN: "true"
+      ALLOW_REGISTRATION: "true"
+      ALLOW_SOCIAL_LOGIN: "false"
+      SEARCH: "false"
+      # Referenced by librechat.yaml.
+      RAGMUX_API_KEY: ${RAGMUX_API_KEY:-}
+    volumes:
+      - ./librechat.yaml:/app/librechat.yaml:ro
+    depends_on:
+      ragmux:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3080/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      start_period: 180s
+      retries: 12
+
+  mongodb:
+    # Without authentication and without a published port: reachable only from
+    # the containers of this example.
+    image: mongo:8.0.20
+    restart: unless-stopped
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 10s
+      start_period: 30s
+      retries: 12
+
+volumes:
+  ragmux-data:
+  mongodb-data:

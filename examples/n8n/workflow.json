@@ -1,0 +1,50 @@
+{
+  "id": "ragmuxChat",
+  "name": "Ragmux chat",
+  "active": false,
+  "settings": {},
+  "nodes": [
+    {
+      "id": "5f0f3a52-1f0a-4c8e-9a51-7a0d2a1c0001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {}
+    },
+    {
+      "id": "5f0f3a52-1f0a-4c8e-9a51-7a0d2a1c0002",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [220, 0],
+      "parameters": {
+        "promptType": "define",
+        "text": "Say hello in one sentence."
+      }
+    },
+    {
+      "id": "5f0f3a52-1f0a-4c8e-9a51-7a0d2a1c0003",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [220, 200],
+      "parameters": {
+        "model": { "__rl": true, "mode": "id", "value": "default" },
+        "responsesApiEnabled": false,
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": { "id": "ragmuxCredential", "name": "Ragmux" }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Basic LLM Chain", "type": "main", "index": 0 }]]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [[{ "node": "Basic LLM Chain", "type": "ai_languageModel", "index": 0 }]]
+    }
+  }
+}

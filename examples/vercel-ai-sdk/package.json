@@ -1,0 +1,17 @@
+{
+  "name": "ragmux-vercel-ai-sdk-example",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "3.0.112",
+    "ai": "7.1.23"
+  }
+}

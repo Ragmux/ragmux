@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "ragmux": {
+      "type": "http",
+      "url": "${RAGMUX_URL:-http://localhost:8765}/mcp",
+      "headers": {
+        "Authorization": "Bearer ${RAGMUX_API_KEY}"
+      }
+    }
+  }
+}

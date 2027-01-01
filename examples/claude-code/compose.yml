@@ -1,0 +1,29 @@
+# Ragmux for Claude Code, which runs on your machine. Steps: README.md.
+name: ragmux-example-claude-code
+
+services:
+  ragmux:
+    image: ragmux/ragmux:0.8.2
+    restart: unless-stopped
+    ports:
+      # Loopback only: the dashboard is at http://localhost:8765/admin/
+      - "127.0.0.1:8765:8765"
+    environment:
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SECRET_KEY: ${SECRET_KEY:-}
+      PRIVATE_UPSTREAM_ALLOWLIST: ${PRIVATE_UPSTREAM_ALLOWLIST:-}
+    extra_hosts:
+      # For a model server on the Docker host (Ollama, vLLM) on Linux too.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ragmux-data:/data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ragmux", "-healthcheck"]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+
+volumes:
+  ragmux-data:

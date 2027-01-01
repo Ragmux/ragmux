@@ -1,0 +1,50 @@
+# Ragmux with a Vercel AI SDK script. Steps: README.md.
+name: ragmux-example-vercel-ai-sdk
+
+services:
+  ragmux:
+    image: ragmux/ragmux:0.8.2
+    restart: unless-stopped
+    ports:
+      # Loopback only: the dashboard is at http://localhost:8765/admin/
+      - "127.0.0.1:8765:8765"
+    environment:
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SECRET_KEY: ${SECRET_KEY:-}
+      PRIVATE_UPSTREAM_ALLOWLIST: ${PRIVATE_UPSTREAM_ALLOWLIST:-}
+    extra_hosts:
+      # For a model server on the Docker host (Ollama, vLLM) on Linux too.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ragmux-data:/data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ragmux", "-healthcheck"]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+
+  app:
+    # Not started by `up`: run it with `docker compose run --rm --build app`.
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM node:24.24.0-alpine
+        WORKDIR /app
+        COPY package.json package-lock.json ./
+        RUN npm ci --omit=dev
+        COPY index.mjs ./
+        USER node
+        ENTRYPOINT ["node", "index.mjs"]
+    environment:
+      RAGMUX_BASE_URL: http://ragmux:8765/v1
+      RAGMUX_API_KEY: ${RAGMUX_API_KEY:-}
+      RAGMUX_MODEL: ${RAGMUX_MODEL:-default}
+    depends_on:
+      ragmux:
+        condition: service_healthy
+
+volumes:
+  ragmux-data:
