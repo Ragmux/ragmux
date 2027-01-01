@@ -55,6 +55,12 @@ A model server on your own machine, such as Ollama, needs
 `PRIVATE_UPSTREAM_ALLOWLIST=host.docker.internal` and a `PROVIDER_BASE_URL` on that host; see
 [Private upstreams](../docs/configuration.md#private-upstreams).
 
+## For coding agents
+
+[`skills/ragmux/SKILL.md`](../skills/ragmux/SKILL.md) is a short setup guide for a coding
+agent: installation, client settings, MCP and common errors. Copy it into your own
+repository, for Claude Code as `.claude/skills/ragmux/SKILL.md`.
+
 ## Without a provider key
 
 From a clone of the repository, [`compose.mock.yml`](compose.mock.yml) adds the mock
