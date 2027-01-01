@@ -9,6 +9,34 @@ server, and a request can be augmented with passages retrieved from documents yo
 (RAG). All state lives in one PostgreSQL database with the
 [pgvector](https://github.com/pgvector/pgvector) extension. More at <https://ragmux.com>.
 
+## Who it is for
+
+Ragmux fits when you want to run the gateway yourself, serve OpenAI and Anthropic clients
+from one place, and answer from your own documents with PostgreSQL as the only database.
+
+It is **not** the right choice if:
+
+- you need a stable API today: Ragmux is pre-1.0 (see [Project Status](#project-status));
+- you need SSO / OIDC login;
+- your documents are scanned PDFs: there is no OCR, and a PDF without a text layer is rejected;
+- you need a hard spending cap in money: the monthly dollar budget only warns (token budgets
+  do refuse requests);
+- your organisation cannot accept the AGPL (see [License](#license)).
+
+## Measured footprint
+
+One run on 2026-12-30 with Ragmux 0.8.2, on a GitHub-hosted runner with 4 CPUs and a mock
+upstream (no model provider is called):
+
+- **Memory:** the idle gateway process has a resident set size of 20.0 MiB; PostgreSQL is
+  not included.
+- **Added latency:** 3.85 ms at p50 with one non-streaming request at a time, on a project
+  with no RAG store, rate limit or budget.
+- **Hybrid retrieval:** 27.67 ms at p50, one query at a time over 500 documents, 2500 chunks,
+  not counting the time a real embedding provider would need.
+
+Method, higher concurrency and limits of the figures: [Benchmarks](docs/benchmarks.md).
+
 ## Features
 
 - **Providers:** `openai`, `azure_openai`, `anthropic`, `gemini`, `deepseek`, `ollama` and
@@ -241,12 +269,13 @@ Endpoints, roles per endpoint and the error envelope are in the
 ## How It Works
 
 ```text
-client  ──►  POST /v1/chat/completions (Bearer <PROJECT_KEY>)
+client  ──►  POST /v1/chat/completions  or  POST /v1/messages   (<PROJECT_KEY>)
              │
              ├─ project → model connection (provider credentials stay server-side)
              ├─ project → RAG store (optional): embed query → top-k chunks → inject context
              └─ adapter: OpenAI · Anthropic · Gemini · DeepSeek · Ollama · custom OpenAI (vLLM…)
-                          JSON and SSE streaming, normalised to the OpenAI schema
+                          JSON and SSE streaming, answered in the schema of the endpoint called
+                          (/v1/messages on an Anthropic connection takes the native path)
              │
              └─ PostgreSQL + pgvector: users, connections (AES-256-GCM keys), projects,
                 documents (bytea), chunks, HNSW vector indexes, request logs
@@ -332,6 +361,20 @@ Reference pages are on <https://ragmux.com> and in this repository.
 | [Observability](docs/observability.md) | `/metrics`, the metric table, `/readyz` vs `/healthz`, tracing |
 | [Benchmarks](docs/benchmarks.md) | measured footprint, added proxy latency and retrieval latency, and how to reproduce them |
 | [Changelog](CHANGELOG.md) | release notes |
+
+### Comparisons
+
+Written by the Ragmux project, including where the other product fits better.
+
+| Page | Question |
+|---|---|
+| [Self-hosted AI gateway comparison](https://ragmux.com/learn/self-hosted-ai-gateway-comparison/) | license, database requirements and built-in retrieval side by side |
+| [Ragmux vs LiteLLM](https://ragmux.com/learn/ragmux-vs-litellm/) | which self-hosted gateway fits |
+| [Ragmux vs Portkey](https://ragmux.com/learn/ragmux-vs-portkey/) | open-source gateway or hosted control plane |
+| [Ragmux vs OpenRouter](https://ragmux.com/learn/ragmux-vs-openrouter/) | self-hosted gateway or hosted router |
+| [Ragmux vs Cloudflare AI Gateway](https://ragmux.com/learn/ragmux-vs-cloudflare-ai-gateway/) | edge control plane or self-hosted retrieval |
+| [Ragmux vs Helicone](https://ragmux.com/learn/ragmux-vs-helicone/) | gateway or observability platform |
+| [Ragmux vs Langfuse](https://ragmux.com/learn/ragmux-vs-langfuse/) | retrieval gateway or engineering platform |
 
 ## Project Status
 
